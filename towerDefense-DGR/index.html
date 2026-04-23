@@ -1,0 +1,1957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Animal vs Machine Tower Defense</title>
+  <style>
+    :root {
+      --ink: #ecf1e3;
+      --ink-muted: #c8d1bc;
+      --panel-bg: rgba(37, 58, 40, 0.72);
+      --panel-border: rgba(161, 184, 132, 0.45);
+      --panel-shadow: rgba(6, 12, 7, 0.48);
+      --accent: #d0be8a;
+      --good: #94c467;
+      --warn: #d7b76b;
+      --danger: #d17462;
+      --button: rgba(67, 86, 58, 0.88);
+      --button-active: rgba(101, 126, 85, 0.95);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      font-family: "Trebuchet MS", "Segoe UI", Arial, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 10px;
+      background:
+        radial-gradient(1200px 700px at 12% 8%, rgba(99, 138, 82, 0.4), transparent 60%),
+        radial-gradient(900px 520px at 86% 92%, rgba(114, 86, 55, 0.42), transparent 55%),
+        linear-gradient(140deg, #1f2d21, #202818 42%, #2b2319 100%);
+      position: relative;
+      overflow: auto;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: -30%;
+      pointer-events: none;
+      mix-blend-mode: screen;
+      opacity: 0.2;
+      animation: bgDrift 30s linear infinite;
+    }
+
+    body::before {
+      background: radial-gradient(circle at 30% 30%, rgba(153, 186, 120, 0.32), transparent 42%);
+    }
+
+    body::after {
+      background: radial-gradient(circle at 68% 63%, rgba(140, 110, 80, 0.28), transparent 45%);
+      animation-direction: reverse;
+      animation-duration: 44s;
+    }
+
+    @keyframes bgDrift {
+      from { transform: translate3d(0, 0, 0); }
+      to { transform: translate3d(40px, -28px, 0); }
+    }
+
+    .game-shell {
+      width: min(1168px, calc(100vw - 20px));
+      max-width: 100%;
+      display: grid;
+      gap: 12px;
+      position: relative;
+      z-index: 1;
+      margin: 0 auto;
+    }
+
+    .hud-title-wrap {
+      display: grid;
+      gap: 2px;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.06));
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 10px 22px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      backdrop-filter: blur(12px) saturate(130%);
+    }
+
+    .hud-title {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: #f5f8ef;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .hud-subtitle {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: rgba(239, 246, 226, 0.86);
+    }
+
+    .top-ui {
+      display: grid;
+      grid-template-columns: minmax(280px, 0.85fr) minmax(420px, 1.15fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .hud-card,
+    .stats-panel,
+    .toolbar,
+    .overlay-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      box-shadow: 0 8px 22px var(--panel-shadow);
+      backdrop-filter: blur(6px);
+    }
+
+    .stats-panel {
+      border-radius: 16px;
+      padding: 10px;
+      display: grid;
+      gap: 10px;
+      min-height: 100%;
+    }
+
+    .hud-card {
+      border-radius: 16px;
+      padding: 8px 12px;
+    }
+
+    .hud-label {
+      font-size: 12px;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .hud-value {
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 2px;
+      text-shadow: 0 2px 7px rgba(0, 0, 0, 0.4);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      border-radius: 16px;
+      padding: 10px;
+      align-content: flex-start;
+    }
+
+    .tower-button,
+    .restart-button,
+    .overlay-button {
+      border: 1px solid rgba(194, 207, 158, 0.4);
+      border-radius: 999px;
+      background: var(--button);
+      color: var(--ink);
+      cursor: pointer;
+      padding: 8px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    }
+
+    .tower-button:hover,
+    .restart-button:hover,
+    .overlay-button:hover {
+      transform: translateY(-1px);
+      border-color: rgba(217, 194, 142, 0.75);
+    }
+
+    .tower-button.active {
+      background: var(--button-active);
+      border-color: rgba(239, 218, 161, 0.95);
+      box-shadow: inset 0 0 0 1px rgba(244, 233, 198, 0.4);
+    }
+
+    .tower-button:disabled,
+    .restart-button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .restart-button {
+      background: rgba(94, 74, 54, 0.88);
+      border-color: rgba(207, 186, 144, 0.4);
+    }
+
+    .stats-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 34px;
+    }
+
+    .status-text {
+      min-height: 18px;
+      font-size: 13px;
+      color: #edd9a1;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+      flex: 1;
+    }
+
+    .canvas-wrap {
+      width: min(100%, calc((100vh - 308px) * 2.0357));
+      max-height: calc(100vh - 308px);
+      border: 1px solid rgba(186, 203, 151, 0.45);
+      border-radius: 18px;
+      overflow: hidden;
+      background: #1f2d20;
+      position: relative;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45);
+      margin: 0 auto;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      aspect-ratio: 1140 / 560;
+      height: auto;
+      background: #2a3a27;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(18, 23, 16, 0.78);
+      padding: 20px;
+    }
+
+    .overlay.show {
+      display: flex;
+    }
+
+    .overlay-card {
+      min-width: 340px;
+      max-width: 90%;
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+      background: rgba(46, 56, 37, 0.86);
+    }
+
+    .overlay-title {
+      margin: 0;
+      font-size: 34px;
+      color: #e79f89;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .overlay-sub {
+      margin: 8px 0 14px;
+      color: #dde3cb;
+      line-height: 1.45;
+      font-size: 14px;
+    }
+
+    .overlay-button {
+      background: rgba(85, 108, 71, 0.94);
+      border-color: rgba(205, 220, 172, 0.6);
+      padding: 9px 14px;
+    }
+
+    @media (max-width: 980px) {
+      .top-ui {
+        grid-template-columns: 1fr;
+      }
+
+      .hud {
+        grid-template-columns: repeat(2, minmax(100px, 1fr));
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell">
+    <section class="hud-title-wrap" aria-label="Game title">
+      <h1 class="hud-title">Animal vs Machine Defense</h1>
+      <p class="hud-subtitle">Protect the sanctuary from the machines</p>
+    </section>
+
+    <section class="top-ui">
+      <section class="stats-panel">
+        <section class="hud">
+          <div class="hud-card"><div class="hud-label">Seeds</div><div id="moneyValue" class="hud-value">0</div></div>
+          <div class="hud-card"><div class="hud-label">Sanctuary HP</div><div id="healthValue" class="hud-value">0</div></div>
+          <div class="hud-card"><div class="hud-label">Wave</div><div id="waveValue" class="hud-value">0</div></div>
+          <div class="hud-card"><div class="hud-label">Selected</div><div id="selectedValue" class="hud-value">-</div></div>
+        </section>
+        <div class="stats-actions">
+          <span id="statusText" class="status-text"></span>
+          <button id="restartButton" class="restart-button" type="button">Restart</button>
+        </div>
+      </section>
+
+      <section class="toolbar" aria-label="Tower shop">
+        <button class="tower-button" data-tower="bear" title="Heavy hitter. High damage, slow attacks, medium range.">🐻 Bear ($120)</button>
+        <button class="tower-button" data-tower="leopard" title="Fast predator. Rapid attacks, medium damage, medium range.">🐆 Leopard ($150)</button>
+        <button class="tower-button" data-tower="owl" title="Support hunter. Low damage, long range, applies slow.">🦉 Owl ($170)</button>
+        <button class="tower-button" data-tower="penguin" title="Ice control. Medium range, medium cadence, applies strong slow.">🐧 Penguin ($160)</button>
+        <button class="tower-button" data-tower="turtle" title="Defender. Very slow attacks, sturdy shots, reduces base damage.">🐢 Turtle ($165)</button>
+        <button class="tower-button" data-tower="eagle" title="Precision striker. Very long range and high single-target damage.">🦅 Eagle ($210)</button>
+        <button class="tower-button" data-tower="snake" title="Tactical venom. Medium range, poison damage over time.">🐍 Snake ($175)</button>
+      </section>
+    </section>
+
+    <section class="canvas-wrap">
+      <canvas id="gameCanvas" width="1140" height="560"></canvas>
+      <div id="gameOverOverlay" class="overlay" aria-hidden="true">
+        <div class="overlay-card">
+          <h1 class="overlay-title">Sanctuary Lost</h1>
+          <p id="overlayText" class="overlay-sub"></p>
+          <button id="overlayRestartButton" class="overlay-button" type="button">Rebuild</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // ========================
+      // 1) Configuration and unit definitions
+      // ========================
+      const GAME_CONFIG = {
+        canvasWidth: 1140,
+        canvasHeight: 560,
+        tickRate: 60,
+        maxFrameDeltaMs: 100,
+        startingMoney: 360,
+        startingHealth: 20,
+        waveDelayMs: 2500,
+        defaultProjectileRadius: 4,
+        projectileMaxLifetimeMs: 2300,
+        waveAnnouncementMs: 1200
+      };
+
+      const TOWER_TYPES = {
+        bear: {
+          id: "bear",
+          name: "🐻 Bear",
+          cost: 120,
+          range: 165,
+          damage: 58,
+          fireRate: 0.55,
+          projectileSpeed: 360,
+          projectileRadius: 5,
+          projectileColor: "#d8aa7d",
+          tileColor: "rgba(126, 86, 58, 0.88)",
+          borderColor: "rgba(226, 191, 151, 0.9)",
+          baseRadius: 18,
+          rotateSpeed: 6.8,
+          emoji: "🐻",
+          onHitEffect: null
+        },
+        leopard: {
+          id: "leopard",
+          name: "🐆 Leopard",
+          cost: 150,
+          range: 155,
+          damage: 17,
+          fireRate: 2.9,
+          projectileSpeed: 440,
+          projectileRadius: 4,
+          projectileColor: "#f5d37f",
+          tileColor: "rgba(132, 111, 52, 0.88)",
+          borderColor: "rgba(240, 218, 152, 0.9)",
+          baseRadius: 18,
+          rotateSpeed: 9.5,
+          emoji: "🐆",
+          onHitEffect: null
+        },
+        owl: {
+          id: "owl",
+          name: "🦉 Owl",
+          cost: 170,
+          range: 255,
+          damage: 10,
+          fireRate: 0.95,
+          projectileSpeed: 320,
+          projectileRadius: 4,
+          projectileColor: "#b8d6ca",
+          tileColor: "rgba(79, 108, 96, 0.9)",
+          borderColor: "rgba(181, 223, 206, 0.85)",
+          baseRadius: 18,
+          rotateSpeed: 7.2,
+          emoji: "🦉",
+          onHitEffect: {
+            kind: "slow",
+            factor: 0.66,
+            durationMs: 1600
+          }
+        },
+        penguin: {
+          id: "penguin",
+          name: "🐧 Penguin",
+          cost: 160,
+          range: 205,
+          damage: 18,
+          fireRate: 1.35,
+          projectileSpeed: 360,
+          projectileRadius: 4,
+          projectileColor: "#bfe3f2",
+          tileColor: "rgba(74, 113, 132, 0.92)",
+          borderColor: "rgba(180, 220, 238, 0.88)",
+          baseRadius: 18,
+          rotateSpeed: 7.8,
+          emoji: "🐧",
+          onHitEffect: {
+            kind: "slow",
+            factor: 0.52,
+            durationMs: 1200
+          }
+        },
+        turtle: {
+          id: "turtle",
+          name: "🐢 Turtle",
+          cost: 165,
+          range: 145,
+          damage: 44,
+          fireRate: 0.42,
+          projectileSpeed: 300,
+          projectileRadius: 5,
+          projectileColor: "#b7c8a5",
+          tileColor: "rgba(86, 108, 72, 0.92)",
+          borderColor: "rgba(184, 208, 162, 0.88)",
+          baseRadius: 18,
+          rotateSpeed: 4.8,
+          emoji: "🐢",
+          baseShield: 0.1,
+          onHitEffect: null
+        },
+        eagle: {
+          id: "eagle",
+          name: "🦅 Eagle",
+          cost: 210,
+          range: 320,
+          damage: 66,
+          fireRate: 0.72,
+          projectileSpeed: 650,
+          projectileRadius: 5,
+          projectileColor: "#e6d2a2",
+          tileColor: "rgba(118, 91, 61, 0.92)",
+          borderColor: "rgba(233, 208, 160, 0.88)",
+          baseRadius: 18,
+          rotateSpeed: 10,
+          emoji: "🦅",
+          targetMode: "highestHp",
+          onHitEffect: null
+        },
+        snake: {
+          id: "snake",
+          name: "🐍 Snake",
+          cost: 175,
+          range: 190,
+          damage: 14,
+          fireRate: 1.55,
+          projectileSpeed: 420,
+          projectileRadius: 4,
+          projectileColor: "#9ad57f",
+          tileColor: "rgba(66, 102, 53, 0.92)",
+          borderColor: "rgba(165, 224, 139, 0.88)",
+          baseRadius: 18,
+          rotateSpeed: 8.2,
+          emoji: "🐍",
+          onHitEffect: {
+            kind: "poison",
+            durationMs: 2800,
+            tickMs: 350,
+            damagePerTick: 5
+          }
+        }
+      };
+
+      const ENEMY_TYPES = {
+        motorcycle: {
+          id: "motorcycle",
+          name: "🏍️ Motorcycle",
+          emoji: "🏍️",
+          maxHp: 46,
+          speed: 132,
+          radius: 11,
+          baseDamage: 1,
+          reward: 13,
+          shellColor: "#91806a"
+        },
+        car: {
+          id: "car",
+          name: "🚗 Car",
+          emoji: "🚗",
+          maxHp: 96,
+          speed: 86,
+          radius: 14,
+          baseDamage: 1,
+          reward: 18,
+          shellColor: "#826f5d"
+        },
+        bus: {
+          id: "bus",
+          name: "🚌 Bus",
+          emoji: "🚌",
+          maxHp: 236,
+          speed: 48,
+          radius: 18,
+          baseDamage: 2,
+          reward: 28,
+          shellColor: "#6e6256"
+        }
+      };
+
+      // ========================
+      // 2) Mutable game state
+      // ========================
+      let canvas = null;
+      let ctx = null;
+      let gameState = null;
+      let renderPatterns = null;
+
+      const MAP_TEMPLATES = [
+        {
+          id: "river-bend",
+          name: "River Bend",
+          waypoints: [
+            { x: 0, y: 110 },
+            { x: 160, y: 110 },
+            { x: 160, y: 250 },
+            { x: 330, y: 250 },
+            { x: 330, y: 140 },
+            { x: 510, y: 140 },
+            { x: 510, y: 345 },
+            { x: 760, y: 345 },
+            { x: 760, y: 210 },
+            { x: GAME_CONFIG.canvasWidth - 36, y: 210 }
+          ],
+          buildSpots: [
+            { x: 100, y: 48 }, { x: 240, y: 170 }, { x: 255, y: 325 },
+            { x: 410, y: 312 }, { x: 595, y: 88 }, { x: 620, y: 255 },
+            { x: 700, y: 430 }, { x: 860, y: 305 }, { x: 900, y: 145 }
+          ]
+        },
+        {
+          id: "delta-fork",
+          name: "Delta Fork",
+          waypoints: [
+            { x: 0, y: 430 },
+            { x: 175, y: 430 },
+            { x: 175, y: 295 },
+            { x: 365, y: 295 },
+            { x: 365, y: 430 },
+            { x: 580, y: 430 },
+            { x: 580, y: 180 },
+            { x: 815, y: 180 },
+            { x: 815, y: 315 },
+            { x: GAME_CONFIG.canvasWidth - 36, y: 315 }
+          ],
+          buildSpots: [
+            { x: 95, y: 505 }, { x: 240, y: 350 }, { x: 255, y: 220 },
+            { x: 430, y: 250 }, { x: 470, y: 490 }, { x: 665, y: 365 },
+            { x: 675, y: 110 }, { x: 900, y: 235 }, { x: 940, y: 390 }
+          ]
+        },
+        {
+          id: "highland-step",
+          name: "Highland Step",
+          waypoints: [
+            { x: 0, y: 170 },
+            { x: 145, y: 170 },
+            { x: 145, y: 330 },
+            { x: 325, y: 330 },
+            { x: 325, y: 195 },
+            { x: 510, y: 195 },
+            { x: 510, y: 80 },
+            { x: 760, y: 80 },
+            { x: 760, y: 250 },
+            { x: GAME_CONFIG.canvasWidth - 36, y: 250 }
+          ],
+          buildSpots: [
+            { x: 82, y: 92 }, { x: 210, y: 250 }, { x: 270, y: 415 },
+            { x: 430, y: 285 }, { x: 430, y: 105 }, { x: 610, y: 155 },
+            { x: 690, y: 20 }, { x: 860, y: 160 }, { x: 900, y: 335 }
+          ]
+        },
+        {
+          id: "jungle-loop",
+          name: "Jungle Loop",
+          waypoints: [
+            { x: 0, y: 280 },
+            { x: 195, y: 280 },
+            { x: 195, y: 120 },
+            { x: 420, y: 120 },
+            { x: 420, y: 365 },
+            { x: 650, y: 365 },
+            { x: 650, y: 210 },
+            { x: 880, y: 210 },
+            { x: 880, y: 355 },
+            { x: GAME_CONFIG.canvasWidth - 36, y: 355 }
+          ],
+          buildSpots: [
+            { x: 98, y: 205 }, { x: 120, y: 395 }, { x: 275, y: 195 },
+            { x: 340, y: 60 }, { x: 520, y: 210 }, { x: 560, y: 450 },
+            { x: 740, y: 285 }, { x: 790, y: 130 }, { x: 960, y: 270 }
+          ]
+        }
+      ];
+
+      function buildPathFromWaypoints(waypoints) {
+        const clonedWaypoints = waypoints.map(function (point) {
+          return { x: point.x, y: point.y };
+        });
+
+        const segments = [];
+        for (let i = 0; i < clonedWaypoints.length - 1; i += 1) {
+          const start = clonedWaypoints[i];
+          const end = clonedWaypoints[i + 1];
+          const dx = end.x - start.x;
+          const dy = end.y - start.y;
+          segments.push({
+            start: start,
+            end: end,
+            dx: dx,
+            dy: dy,
+            length: Math.hypot(dx, dy)
+          });
+        }
+
+        return { waypoints: clonedWaypoints, segments: segments };
+      }
+
+      function createBuildSpotsFromTemplate(templateIndex) {
+        const template = MAP_TEMPLATES[templateIndex % MAP_TEMPLATES.length];
+        return template.buildSpots.map(function (spot) {
+          return {
+            x: spot.x,
+            y: spot.y,
+            radius: 23,
+            occupied: false
+          };
+        });
+      }
+
+      function createAmbientParticles() {
+        const particles = [];
+        const count = 38;
+        for (let i = 0; i < count; i += 1) {
+          particles.push({
+            baseX: Math.random() * GAME_CONFIG.canvasWidth,
+            baseY: Math.random() * GAME_CONFIG.canvasHeight,
+            radius: 0.8 + Math.random() * 1.9,
+            alpha: 0.06 + Math.random() * 0.11,
+            drift: 0.13 + Math.random() * 0.35,
+            wobble: 8 + Math.random() * 22,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+        return particles;
+      }
+
+      function createRenderPatterns(context) {
+        const grassCanvas = document.createElement("canvas");
+        grassCanvas.width = 64;
+        grassCanvas.height = 64;
+        const g = grassCanvas.getContext("2d");
+        g.fillStyle = "#33533a";
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = "rgba(82, 133, 77, 0.34)";
+        for (let i = 0; i < 16; i += 1) {
+          const x = (i * 13) % 64;
+          const y = (i * 21) % 64;
+          g.beginPath();
+          g.arc(x, y, 8 + (i % 3), 0, Math.PI * 2);
+          g.fill();
+        }
+        g.strokeStyle = "rgba(152, 198, 132, 0.2)";
+        g.lineWidth = 1.5;
+        for (let i = 0; i < 28; i += 1) {
+          const x = (i * 9) % 64;
+          const y = (i * 17) % 64;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.lineTo(x + 3, y - 9);
+          g.stroke();
+        }
+
+        const roadCanvas = document.createElement("canvas");
+        roadCanvas.width = 72;
+        roadCanvas.height = 72;
+        const r = roadCanvas.getContext("2d");
+        r.fillStyle = "#6e5540";
+        r.fillRect(0, 0, 72, 72);
+        r.fillStyle = "rgba(96, 72, 54, 0.48)";
+        for (let i = 0; i < 20; i += 1) {
+          r.beginPath();
+          r.arc((i * 17) % 72, (i * 11) % 72, 3 + (i % 3), 0, Math.PI * 2);
+          r.fill();
+        }
+        r.strokeStyle = "rgba(122, 95, 71, 0.34)";
+        r.lineWidth = 2;
+        for (let y = 8; y < 72; y += 14) {
+          r.beginPath();
+          r.moveTo(0, y);
+          r.lineTo(72, y + 6);
+          r.stroke();
+        }
+
+        return {
+          grass: context.createPattern(grassCanvas, "repeat"),
+          road: context.createPattern(roadCanvas, "repeat")
+        };
+      }
+
+      function createInitialGameState(ui) {
+        const initialTemplateIndex = 0;
+        const path = buildPathFromWaypoints(MAP_TEMPLATES[initialTemplateIndex].waypoints);
+        const basePoint = path.waypoints[path.waypoints.length - 1];
+        return {
+          phase: "preWave",
+          money: GAME_CONFIG.startingMoney,
+          health: GAME_CONFIG.startingHealth,
+          selectedTowerTypeId: "bear",
+          selectedTowerId: null,
+          hoveredSpotIndex: -1,
+          hoveredTowerId: null,
+          statusText: "Defend the sanctuary. Wave 1 is approaching...",
+          wave: {
+            current: 0,
+            spawnQueue: [],
+            nextWaveAtMs: 280,
+            announcementUntilMs: 0
+          },
+          towers: [],
+          enemies: [],
+          enemyById: new Map(),
+          projectiles: [],
+          stats: {
+            kills: 0,
+            totalEarned: 0
+          },
+          counters: { towerId: 0, enemyId: 0, projectileId: 0 },
+          time: { lastFrameMs: 0, accumulatorMs: 0, elapsedMs: 0 },
+          mapTemplateIndex: initialTemplateIndex,
+          path: path,
+          buildSpots: createBuildSpotsFromTemplate(initialTemplateIndex),
+          base: {
+            x: basePoint.x - 24,
+            y: basePoint.y,
+            emoji: "🏕️",
+            radius: 34,
+            hitPulseMs: 0,
+            hitFlashMs: 0,
+            hitShakeMs: 0
+          },
+          world: {
+            particles: createAmbientParticles()
+          },
+          ui: ui
+        };
+      }
+
+      // ========================
+      // 3) Initialization and UI
+      // ========================
+      function cacheDomRefs() {
+        return {
+          moneyValue: document.getElementById("moneyValue"),
+          healthValue: document.getElementById("healthValue"),
+          waveValue: document.getElementById("waveValue"),
+          selectedValue: document.getElementById("selectedValue"),
+          statusText: document.getElementById("statusText"),
+          restartButton: document.getElementById("restartButton"),
+          towerButtons: Array.from(document.querySelectorAll(".tower-button")),
+          gameOverOverlay: document.getElementById("gameOverOverlay"),
+          overlayText: document.getElementById("overlayText"),
+          overlayRestartButton: document.getElementById("overlayRestartButton")
+        };
+      }
+
+      function bindUIEvents() {
+        gameState.ui.towerButtons.forEach((button) => {
+          button.addEventListener("click", function () {
+            if (gameState.phase === "gameOver") {
+              return;
+            }
+            setSelectedTowerType(button.getAttribute("data-tower"));
+          });
+        });
+
+        gameState.ui.restartButton.addEventListener("click", restartGame);
+        gameState.ui.overlayRestartButton.addEventListener("click", restartGame);
+
+        canvas.addEventListener("mousemove", onCanvasMouseMove);
+        canvas.addEventListener("mouseleave", function () {
+          gameState.hoveredSpotIndex = -1;
+          gameState.hoveredTowerId = null;
+        });
+        canvas.addEventListener("click", onCanvasClick);
+      }
+
+      function init() {
+        canvas = document.getElementById("gameCanvas");
+        canvas.width = GAME_CONFIG.canvasWidth;
+        canvas.height = GAME_CONFIG.canvasHeight;
+        ctx = canvas.getContext("2d");
+        renderPatterns = createRenderPatterns(ctx);
+        const ui = cacheDomRefs();
+        gameState = createInitialGameState(ui);
+        bindUIEvents();
+        setSelectedTowerType(gameState.selectedTowerTypeId);
+        hideGameOverOverlay();
+        updateHud();
+        requestAnimationFrame(loop);
+      }
+
+      // ========================
+      // 4) Input and tower placement
+      // ========================
+      function getCanvasPoint(event) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: (event.clientX - rect.left) * scaleX,
+          y: (event.clientY - rect.top) * scaleY
+        };
+      }
+
+      function getBuildSpotAt(x, y) {
+        for (let i = 0; i < gameState.buildSpots.length; i += 1) {
+          const spot = gameState.buildSpots[i];
+          if (Math.hypot(x - spot.x, y - spot.y) <= spot.radius) {
+            return { spot: spot, index: i };
+          }
+        }
+        return null;
+      }
+
+      function getTowerAt(x, y) {
+        for (let i = 0; i < gameState.towers.length; i += 1) {
+          const tower = gameState.towers[i];
+          const type = TOWER_TYPES[tower.typeId];
+          if (Math.hypot(x - tower.x, y - tower.y) <= type.baseRadius + 4) {
+            return tower;
+          }
+        }
+        return null;
+      }
+
+      function canPlaceTower(spot, towerTypeId) {
+        const type = TOWER_TYPES[towerTypeId];
+        if (!spot || !type || spot.occupied || gameState.phase === "gameOver") {
+          return false;
+        }
+        return gameState.money >= type.cost;
+      }
+
+      function placeTower(spot, towerTypeId) {
+        const towerType = TOWER_TYPES[towerTypeId];
+        gameState.money -= towerType.cost;
+        spot.occupied = true;
+
+        gameState.counters.towerId += 1;
+        const tower = {
+          id: gameState.counters.towerId,
+          typeId: towerTypeId,
+          x: spot.x,
+          y: spot.y,
+          range: towerType.range,
+          angle: -Math.PI / 2,
+          cooldownMsRemaining: 0,
+          attackPulseMs: 0
+        };
+        gameState.towers.push(tower);
+        gameState.selectedTowerId = tower.id;
+      }
+
+      function onCanvasMouseMove(event) {
+        if (gameState.phase === "gameOver") {
+          gameState.hoveredSpotIndex = -1;
+          gameState.hoveredTowerId = null;
+          return;
+        }
+
+        const point = getCanvasPoint(event);
+        const spotHit = getBuildSpotAt(point.x, point.y);
+        const towerHit = getTowerAt(point.x, point.y);
+        gameState.hoveredSpotIndex = spotHit ? spotHit.index : -1;
+        gameState.hoveredTowerId = towerHit ? towerHit.id : null;
+      }
+
+      function onCanvasClick(event) {
+        if (gameState.phase === "gameOver") {
+          return;
+        }
+
+        const point = getCanvasPoint(event);
+        const spotHit = getBuildSpotAt(point.x, point.y);
+
+        if (!spotHit) {
+          const clickedTower = getTowerAt(point.x, point.y);
+          if (clickedTower) {
+            gameState.selectedTowerId = clickedTower.id;
+            gameState.statusText = "Inspecting " + TOWER_TYPES[clickedTower.typeId].name + " range.";
+          } else {
+            gameState.statusText = "Select a marked nest tile to deploy an animal tower.";
+          }
+          return;
+        }
+
+        if (spotHit.spot.occupied) {
+          const existingTower = getTowerAt(spotHit.spot.x, spotHit.spot.y);
+          gameState.selectedTowerId = existingTower ? existingTower.id : null;
+          gameState.statusText = "Nest occupied. Hover or click to view tower range.";
+          return;
+        }
+
+        const typeId = gameState.selectedTowerTypeId;
+        const selectedType = TOWER_TYPES[typeId];
+        if (!canPlaceTower(spotHit.spot, typeId)) {
+          gameState.statusText = "Not enough seeds for " + selectedType.name + ".";
+          return;
+        }
+
+        placeTower(spotHit.spot, typeId);
+        gameState.statusText = selectedType.name + " deployed.";
+      }
+
+      function setSelectedTowerType(typeId) {
+        const type = TOWER_TYPES[typeId];
+        if (!type) {
+          return;
+        }
+
+        gameState.selectedTowerTypeId = typeId;
+        gameState.ui.towerButtons.forEach((button) => {
+          button.classList.toggle("active", button.getAttribute("data-tower") === typeId);
+        });
+        if (gameState.phase !== "gameOver") {
+          gameState.statusText = type.name + " selected.";
+        }
+        updateHud();
+      }
+
+      function restartGame() {
+        const ui = gameState.ui;
+        gameState = createInitialGameState(ui);
+        hideGameOverOverlay();
+        setSelectedTowerType("bear");
+        updateHud();
+      }
+
+      function syncBaseToPath() {
+        const finalPoint = gameState.path.waypoints[gameState.path.waypoints.length - 1];
+        const padding = gameState.base.radius + 8;
+        gameState.base.x = clamp(finalPoint.x - 24, padding, GAME_CONFIG.canvasWidth - padding);
+        gameState.base.y = clamp(finalPoint.y, padding, GAME_CONFIG.canvasHeight - padding);
+      }
+
+      function relocateTowersToCurrentTemplate() {
+        const nextSpots = createBuildSpotsFromTemplate(gameState.mapTemplateIndex);
+        const available = nextSpots.slice();
+
+        // Keep placed towers valid by snapping each tower to nearest free spot in the new template.
+        for (let i = 0; i < gameState.towers.length; i += 1) {
+          const tower = gameState.towers[i];
+          let bestIndex = -1;
+          let bestDistanceSq = Infinity;
+
+          for (let j = 0; j < available.length; j += 1) {
+            const candidate = available[j];
+            if (candidate.occupied) {
+              continue;
+            }
+            const dx = candidate.x - tower.x;
+            const dy = candidate.y - tower.y;
+            const distanceSq = dx * dx + dy * dy;
+            if (distanceSq < bestDistanceSq) {
+              bestDistanceSq = distanceSq;
+              bestIndex = j;
+            }
+          }
+
+          if (bestIndex >= 0) {
+            const targetSpot = available[bestIndex];
+            targetSpot.occupied = true;
+            tower.x = targetSpot.x;
+            tower.y = targetSpot.y;
+          }
+        }
+
+        gameState.buildSpots = nextSpots;
+      }
+
+      function applyMapTemplate(templateIndex, preserveTowers) {
+        const safeIndex = templateIndex % MAP_TEMPLATES.length;
+        const template = MAP_TEMPLATES[safeIndex];
+        gameState.mapTemplateIndex = safeIndex;
+        gameState.path = buildPathFromWaypoints(template.waypoints);
+        syncBaseToPath();
+
+        if (preserveTowers && gameState.towers.length > 0) {
+          relocateTowersToCurrentTemplate();
+        } else {
+          gameState.buildSpots = createBuildSpotsFromTemplate(safeIndex);
+        }
+
+        gameState.hoveredSpotIndex = -1;
+      }
+
+      // ========================
+      // 5) Waves
+      // ========================
+      function createWaveComposition(waveNumber) {
+        const composition = [];
+        const motorcycleCount = 4 + waveNumber * 2;
+        const carCount = 3 + Math.floor(waveNumber * 1.4);
+        const busCount = waveNumber >= 3 ? Math.floor(1 + (waveNumber - 2) * 0.75) : 0;
+
+        composition.push({ enemyTypeId: "motorcycle", count: motorcycleCount, intervalMs: 300 });
+        composition.push({ enemyTypeId: "car", count: carCount, intervalMs: 520 });
+        if (busCount > 0) {
+          composition.push({ enemyTypeId: "bus", count: busCount, intervalMs: 980 });
+        }
+        return composition;
+      }
+
+      function startNextWave() {
+        if (gameState.phase !== "preWave" || gameState.phase === "gameOver") {
+          return;
+        }
+
+        const nextWave = gameState.wave.current + 1;
+        const nextTemplateIndex = (nextWave - 1) % MAP_TEMPLATES.length;
+        applyMapTemplate(nextTemplateIndex, true);
+
+        gameState.wave.current = nextWave;
+        gameState.wave.spawnQueue.length = 0;
+        gameState.wave.nextWaveAtMs = null;
+        gameState.phase = "inWave";
+        gameState.wave.announcementUntilMs = gameState.time.elapsedMs + GAME_CONFIG.waveAnnouncementMs;
+        gameState.statusText =
+          "Wave " + nextWave + " begins on " + MAP_TEMPLATES[nextTemplateIndex].name + ".";
+
+        const composition = createWaveComposition(nextWave);
+        let spawnAtMs = gameState.time.elapsedMs + 250;
+        for (let i = 0; i < composition.length; i += 1) {
+          const entry = composition[i];
+          for (let j = 0; j < entry.count; j += 1) {
+            gameState.wave.spawnQueue.push({
+              enemyTypeId: entry.enemyTypeId,
+              spawnAtMs: spawnAtMs
+            });
+            spawnAtMs += entry.intervalMs;
+          }
+          spawnAtMs += 180;
+        }
+      }
+
+      function updateWaveManager() {
+        if (gameState.phase === "gameOver") {
+          return;
+        }
+
+        if (gameState.phase === "preWave") {
+          if (gameState.wave.nextWaveAtMs !== null && gameState.time.elapsedMs >= gameState.wave.nextWaveAtMs) {
+            startNextWave();
+          }
+          return;
+        }
+
+        while (
+          gameState.wave.spawnQueue.length > 0 &&
+          gameState.wave.spawnQueue[0].spawnAtMs <= gameState.time.elapsedMs
+        ) {
+          const spawnEntry = gameState.wave.spawnQueue.shift();
+          spawnEnemy(spawnEntry.enemyTypeId);
+        }
+
+        const hasPendingSpawns = gameState.wave.spawnQueue.length > 0;
+        const hasAliveEnemies = gameState.enemies.length > 0;
+        if (gameState.phase === "inWave" && !hasPendingSpawns && !hasAliveEnemies) {
+          gameState.phase = "preWave";
+          gameState.wave.nextWaveAtMs = gameState.time.elapsedMs + GAME_CONFIG.waveDelayMs;
+          gameState.statusText = "Wave cleared. Nature regroups for the next assault.";
+        }
+      }
+
+      // ========================
+      // 6) Enemy systems
+      // ========================
+      function getWaveScaling(waveNumber) {
+        const hpScale = 1 + Math.min(waveNumber * 0.11, 1.6);
+        const speedScale = 1 + Math.min(waveNumber * 0.016, 0.32);
+        const rewardScale = 1 + Math.min(waveNumber * 0.05, 0.95);
+        return { hpScale: hpScale, speedScale: speedScale, rewardScale: rewardScale };
+      }
+
+      function spawnEnemy(enemyTypeId) {
+        const enemyType = ENEMY_TYPES[enemyTypeId];
+        if (!enemyType || gameState.phase === "gameOver") {
+          return;
+        }
+
+        const scale = getWaveScaling(gameState.wave.current);
+        const firstPoint = gameState.path.waypoints[0];
+        const maxHp = Math.round(enemyType.maxHp * scale.hpScale);
+
+        gameState.counters.enemyId += 1;
+        const enemy = {
+          id: gameState.counters.enemyId,
+          typeId: enemyType.id,
+          emoji: enemyType.emoji,
+          x: firstPoint.x,
+          y: firstPoint.y,
+          hp: maxHp,
+          maxHp: maxHp,
+          baseSpeed: enemyType.speed * scale.speedScale,
+          currentSpeed: enemyType.speed * scale.speedScale,
+          radius: enemyType.radius,
+          baseDamage: enemyType.baseDamage,
+          reward: Math.round(enemyType.reward * scale.rewardScale),
+          shellColor: enemyType.shellColor,
+          pathIndex: 0,
+          distanceOnSegment: 0,
+          effects: [],
+          hitFlashMs: 0,
+          alive: true
+        };
+
+        gameState.enemies.push(enemy);
+        gameState.enemyById.set(enemy.id, enemy);
+      }
+
+      function updateEnemyEffects(enemy, dtMs) {
+        if (enemy.effects.length === 0) {
+          enemy.currentSpeed = enemy.baseSpeed;
+          return;
+        }
+
+        let slowFactor = 1;
+        for (let i = enemy.effects.length - 1; i >= 0; i -= 1) {
+          const effect = enemy.effects[i];
+          effect.remainingMs -= dtMs;
+          if (effect.remainingMs <= 0) {
+            enemy.effects.splice(i, 1);
+            continue;
+          }
+          if (effect.kind === "slow") {
+            slowFactor = Math.min(slowFactor, effect.factor);
+          } else if (effect.kind === "poison") {
+            effect.tickTimerMs -= dtMs;
+            while (effect.tickTimerMs <= 0) {
+              damageEnemy(enemy, effect.damagePerTick);
+              effect.tickTimerMs += effect.tickMs;
+              if (!enemy.alive) {
+                break;
+              }
+            }
+          }
+        }
+        enemy.currentSpeed = enemy.baseSpeed * slowFactor;
+      }
+
+      function updateEnemies(dtMs) {
+        if (gameState.phase === "gameOver") {
+          return;
+        }
+
+        const dtSeconds = dtMs / 1000;
+        for (let i = 0; i < gameState.enemies.length; i += 1) {
+          const enemy = gameState.enemies[i];
+          if (!enemy.alive) {
+            continue;
+          }
+
+          enemy.hitFlashMs = Math.max(0, enemy.hitFlashMs - dtMs);
+          updateEnemyEffects(enemy, dtMs);
+          if (!enemy.alive) {
+            continue;
+          }
+          const reachedBase = advanceEnemyAlongPath(enemy, enemy.currentSpeed * dtSeconds);
+          if (reachedBase) {
+            onEnemyReachedBase(enemy);
+          }
+        }
+      }
+
+      function advanceEnemyAlongPath(enemy, distanceToAdvance) {
+        let remainingDistance = distanceToAdvance;
+        const segments = gameState.path.segments;
+
+        while (remainingDistance > 0 && enemy.pathIndex < segments.length) {
+          const segment = segments[enemy.pathIndex];
+          const segmentDistanceLeft = segment.length - enemy.distanceOnSegment;
+
+          if (remainingDistance < segmentDistanceLeft) {
+            enemy.distanceOnSegment += remainingDistance;
+            const t = enemy.distanceOnSegment / segment.length;
+            enemy.x = segment.start.x + segment.dx * t;
+            enemy.y = segment.start.y + segment.dy * t;
+            return false;
+          }
+
+          remainingDistance -= segmentDistanceLeft;
+          enemy.pathIndex += 1;
+          enemy.distanceOnSegment = 0;
+
+          if (enemy.pathIndex >= segments.length) {
+            const finalPoint = gameState.path.waypoints[gameState.path.waypoints.length - 1];
+            enemy.x = finalPoint.x;
+            enemy.y = finalPoint.y;
+            return true;
+          }
+
+          const nextSegment = segments[enemy.pathIndex];
+          enemy.x = nextSegment.start.x;
+          enemy.y = nextSegment.start.y;
+        }
+
+        return false;
+      }
+
+      function onEnemyReachedBase(enemy) {
+        if (!enemy.alive) {
+          return;
+        }
+        enemy.alive = false;
+        const turtleCount = countTowersByType("turtle");
+        const shieldFactor = Math.max(0.6, 1 - turtleCount * 0.1);
+        const appliedDamage = Math.max(1, Math.round(enemy.baseDamage * shieldFactor));
+        gameState.health = Math.max(0, gameState.health - appliedDamage);
+        triggerBaseHitAnimation();
+
+        if (gameState.health <= 0) {
+          triggerGameOver();
+        } else {
+          gameState.statusText = "A machine broke through! Sanctuary HP: " + gameState.health;
+        }
+      }
+
+      // ========================
+      // 7) Towers and projectiles
+      // ========================
+      function getEnemyProgress(enemy) {
+        const segment = gameState.path.segments[enemy.pathIndex];
+        if (!segment) {
+          return Number.MAX_SAFE_INTEGER;
+        }
+        return enemy.pathIndex + enemy.distanceOnSegment / Math.max(segment.length, 1);
+      }
+
+      function acquireTargetForTower(tower, towerType) {
+        let bestEnemy = null;
+        let bestProgress = -Infinity;
+        let bestHp = -Infinity;
+        const rangeSq = tower.range * tower.range;
+
+        for (let i = 0; i < gameState.enemies.length; i += 1) {
+          const enemy = gameState.enemies[i];
+          if (!enemy.alive) {
+            continue;
+          }
+
+          const dx = enemy.x - tower.x;
+          const dy = enemy.y - tower.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq > rangeSq) {
+            continue;
+          }
+
+          if (towerType.targetMode === "highestHp") {
+            if (enemy.hp > bestHp) {
+              bestHp = enemy.hp;
+              bestProgress = getEnemyProgress(enemy);
+              bestEnemy = enemy;
+            } else if (enemy.hp === bestHp) {
+              const progressTie = getEnemyProgress(enemy);
+              if (progressTie > bestProgress) {
+                bestProgress = progressTie;
+                bestEnemy = enemy;
+              }
+            }
+          } else {
+            const progress = getEnemyProgress(enemy);
+            if (progress > bestProgress) {
+              bestProgress = progress;
+              bestEnemy = enemy;
+            }
+          }
+        }
+
+        return bestEnemy;
+      }
+
+      function createProjectile(tower, towerType, targetEnemy) {
+        const dx = targetEnemy.x - tower.x;
+        const dy = targetEnemy.y - tower.y;
+        const dist = Math.max(Math.hypot(dx, dy), 1);
+        const nx = dx / dist;
+        const ny = dy / dist;
+
+        gameState.counters.projectileId += 1;
+        return {
+          id: gameState.counters.projectileId,
+          x: tower.x,
+          y: tower.y,
+          vx: nx * towerType.projectileSpeed,
+          vy: ny * towerType.projectileSpeed,
+          speed: towerType.projectileSpeed,
+          radius: towerType.projectileRadius || GAME_CONFIG.defaultProjectileRadius,
+          color: towerType.projectileColor,
+          damage: towerType.damage,
+          targetEnemyId: targetEnemy.id,
+          onHitEffect: towerType.onHitEffect,
+          lifeMs: 0,
+          alive: true
+        };
+      }
+
+      function applyHitEffect(enemy, effect) {
+        if (!effect || !enemy.alive) {
+          return;
+        }
+        if (effect.kind === "slow") {
+          enemy.effects.push({
+            kind: "slow",
+            factor: effect.factor,
+            remainingMs: effect.durationMs
+          });
+        } else if (effect.kind === "poison") {
+          enemy.effects.push({
+            kind: "poison",
+            remainingMs: effect.durationMs,
+            tickMs: effect.tickMs,
+            tickTimerMs: effect.tickMs,
+            damagePerTick: effect.damagePerTick
+          });
+        }
+      }
+
+      function damageEnemy(enemy, amount) {
+        if (!enemy.alive) {
+          return;
+        }
+
+        enemy.hp -= amount;
+        enemy.hitFlashMs = 120;
+        if (enemy.hp <= 0) {
+          enemy.hp = 0;
+          enemy.alive = false;
+          gameState.money += enemy.reward;
+          gameState.stats.totalEarned += enemy.reward;
+          gameState.stats.kills += 1;
+        }
+      }
+
+      function findEnemyById(enemyId) {
+        return gameState.enemyById.get(enemyId) || null;
+      }
+
+      function updateTowers(dtMs) {
+        if (gameState.phase === "gameOver") {
+          return;
+        }
+
+        const dtSeconds = dtMs / 1000;
+        for (let i = 0; i < gameState.towers.length; i += 1) {
+          const tower = gameState.towers[i];
+          const towerType = TOWER_TYPES[tower.typeId];
+          if (!towerType) {
+            continue;
+          }
+
+          tower.attackPulseMs = Math.max(0, tower.attackPulseMs - dtMs);
+          if (tower.cooldownMsRemaining > 0) {
+            tower.cooldownMsRemaining -= dtMs;
+          }
+
+          const target = acquireTargetForTower(tower, towerType);
+          if (!target) {
+            continue;
+          }
+
+          const desiredAngle = Math.atan2(target.y - tower.y, target.x - tower.x);
+          tower.angle = rotateTowards(tower.angle, desiredAngle, towerType.rotateSpeed * dtSeconds);
+
+          if (tower.cooldownMsRemaining <= 0) {
+            gameState.projectiles.push(createProjectile(tower, towerType, target));
+            tower.cooldownMsRemaining = 1000 / towerType.fireRate;
+            tower.attackPulseMs = 180;
+          }
+        }
+      }
+
+      function updateProjectiles(dtMs) {
+        if (gameState.phase === "gameOver") {
+          return;
+        }
+
+        const dtSeconds = dtMs / 1000;
+        for (let i = 0; i < gameState.projectiles.length; i += 1) {
+          const projectile = gameState.projectiles[i];
+          if (!projectile.alive) {
+            continue;
+          }
+
+          projectile.lifeMs += dtMs;
+          if (projectile.lifeMs >= GAME_CONFIG.projectileMaxLifetimeMs) {
+            projectile.alive = false;
+            continue;
+          }
+
+          const target = findEnemyById(projectile.targetEnemyId);
+          if (!target || !target.alive) {
+            projectile.alive = false;
+            continue;
+          }
+
+          const dx = target.x - projectile.x;
+          const dy = target.y - projectile.y;
+          const distance = Math.hypot(dx, dy);
+          const nx = dx / Math.max(distance, 1);
+          const ny = dy / Math.max(distance, 1);
+
+          projectile.vx = nx * projectile.speed;
+          projectile.vy = ny * projectile.speed;
+          projectile.x += projectile.vx * dtSeconds;
+          projectile.y += projectile.vy * dtSeconds;
+
+          const hitDistance = projectile.radius + target.radius;
+          if (distance <= hitDistance + projectile.speed * dtSeconds) {
+            damageEnemy(target, projectile.damage);
+            applyHitEffect(target, projectile.onHitEffect);
+            projectile.alive = false;
+            continue;
+          }
+
+          if (
+            projectile.x < -32 ||
+            projectile.y < -32 ||
+            projectile.x > GAME_CONFIG.canvasWidth + 32 ||
+            projectile.y > GAME_CONFIG.canvasHeight + 32
+          ) {
+            projectile.alive = false;
+          }
+        }
+      }
+
+      function cleanupDeadEntities() {
+        gameState.enemies = gameState.enemies.filter(function (enemy) {
+          return enemy.alive;
+        });
+        gameState.projectiles = gameState.projectiles.filter(function (projectile) {
+          return projectile.alive;
+        });
+
+        gameState.enemyById.clear();
+        for (let i = 0; i < gameState.enemies.length; i += 1) {
+          gameState.enemyById.set(gameState.enemies[i].id, gameState.enemies[i]);
+        }
+
+        if (gameState.selectedTowerId !== null) {
+          const selectedTower = gameState.towers.find(function (tower) {
+            return tower.id === gameState.selectedTowerId;
+          });
+          if (!selectedTower) {
+            gameState.selectedTowerId = null;
+          }
+        }
+      }
+
+      // ========================
+      // 8) Game over flow
+      // ========================
+      function triggerGameOver() {
+        if (gameState.phase === "gameOver") {
+          return;
+        }
+
+        gameState.phase = "gameOver";
+        gameState.statusText = "Sanctuary lost. Restart to defend again.";
+        showGameOverOverlay();
+      }
+
+      function showGameOverOverlay() {
+        const finalWave = gameState.wave.current;
+        const earned = gameState.stats.totalEarned;
+        const kills = gameState.stats.kills;
+        gameState.ui.overlayText.textContent =
+          "You survived until wave " +
+          finalWave +
+          ", harvested " +
+          earned +
+          " seeds, and stopped " +
+          kills +
+          " machines.";
+        gameState.ui.gameOverOverlay.classList.add("show");
+        gameState.ui.gameOverOverlay.setAttribute("aria-hidden", "false");
+      }
+
+      function hideGameOverOverlay() {
+        gameState.ui.gameOverOverlay.classList.remove("show");
+        gameState.ui.gameOverOverlay.setAttribute("aria-hidden", "true");
+      }
+
+      // ========================
+      // 9) Main update loop
+      // ========================
+      function update(dtMs) {
+        gameState.time.elapsedMs += dtMs;
+        updateBaseAnimation(dtMs);
+
+        if (gameState.phase !== "gameOver") {
+          updateWaveManager();
+          updateEnemies(dtMs);
+          updateTowers(dtMs);
+          updateProjectiles(dtMs);
+          cleanupDeadEntities();
+        }
+
+        updateHud();
+      }
+
+      function loop(timestampMs) {
+        const fixedStepMs = 1000 / GAME_CONFIG.tickRate;
+
+        if (gameState.time.lastFrameMs === 0) {
+          gameState.time.lastFrameMs = timestampMs;
+        }
+
+        const deltaMs = clamp(timestampMs - gameState.time.lastFrameMs, 0, GAME_CONFIG.maxFrameDeltaMs);
+        gameState.time.lastFrameMs = timestampMs;
+        gameState.time.accumulatorMs += deltaMs;
+
+        while (gameState.time.accumulatorMs >= fixedStepMs) {
+          update(fixedStepMs);
+          gameState.time.accumulatorMs -= fixedStepMs;
+        }
+
+        render();
+        requestAnimationFrame(loop);
+      }
+
+      // ========================
+      // 10) Rendering
+      // ========================
+      function render() {
+        clearCanvas();
+        drawTerrainBackground();
+        drawMap();
+        drawWaveBanner();
+        drawRangeOverlay();
+        drawProjectiles();
+        drawEnemies();
+        drawTowers();
+      }
+
+      function clearCanvas() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+
+      function drawTerrainBackground() {
+        const t = gameState.time.elapsedMs * 0.001;
+        const grd = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+        grd.addColorStop(0, "#34513a");
+        grd.addColorStop(0.5, "#2f432e");
+        grd.addColorStop(1, "#4b3a2b");
+        ctx.fillStyle = grd;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (renderPatterns && renderPatterns.grass) {
+          ctx.save();
+          const px = Math.sin(t * 0.18) * 8;
+          const py = Math.cos(t * 0.14) * 6;
+          ctx.translate(px, py);
+          ctx.fillStyle = renderPatterns.grass;
+          ctx.globalAlpha = 0.42;
+          ctx.fillRect(-24, -24, canvas.width + 48, canvas.height + 48);
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.fillStyle = "rgba(140, 182, 123, 0.08)";
+        for (let i = 0; i < gameState.world.particles.length; i += 1) {
+          const p = gameState.world.particles[i];
+          const x = (p.baseX + Math.sin(t * p.drift + p.phase) * p.wobble + canvas.width) % canvas.width;
+          const y = (p.baseY + Math.cos(t * p.drift * 0.8 + p.phase) * p.wobble + canvas.height) % canvas.height;
+          ctx.globalAlpha = p.alpha;
+          ctx.beginPath();
+          ctx.arc(x, y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawMap() {
+        const waypoints = gameState.path.waypoints;
+        const t = gameState.time.elapsedMs * 0.001;
+
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+
+        // Dirt road border
+        ctx.strokeStyle = "rgba(119, 95, 69, 0.96)";
+        ctx.lineWidth = 48;
+        ctx.beginPath();
+        ctx.moveTo(waypoints[0].x, waypoints[0].y);
+        for (let i = 1; i < waypoints.length; i += 1) {
+          ctx.lineTo(waypoints[i].x, waypoints[i].y);
+        }
+        ctx.stroke();
+
+        // Road center
+        ctx.strokeStyle = "rgba(95, 73, 53, 0.94)";
+        ctx.lineWidth = 35;
+        ctx.stroke();
+
+        // Road texture with subtle parallax against the background.
+        if (renderPatterns && renderPatterns.road) {
+          ctx.save();
+          ctx.strokeStyle = renderPatterns.road;
+          ctx.lineWidth = 31;
+          ctx.translate(Math.sin(t * 0.3) * 4, Math.cos(t * 0.27) * 3);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Faint tire-like texture lines
+        ctx.strokeStyle = "rgba(72, 55, 39, 0.35)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 14]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        drawBase();
+
+        for (let i = 0; i < gameState.buildSpots.length; i += 1) {
+          const spot = gameState.buildSpots[i];
+          const isHovered = i === gameState.hoveredSpotIndex;
+
+          ctx.beginPath();
+          ctx.arc(spot.x, spot.y, spot.radius, 0, Math.PI * 2);
+
+          if (spot.occupied) {
+            ctx.fillStyle = "rgba(60, 80, 57, 0.84)";
+            ctx.strokeStyle = "rgba(173, 198, 142, 0.65)";
+          } else if (isHovered) {
+            ctx.fillStyle = "rgba(161, 201, 137, 0.26)";
+            ctx.strokeStyle = "rgba(225, 242, 187, 0.92)";
+          } else {
+            ctx.fillStyle = "rgba(107, 143, 92, 0.22)";
+            ctx.strokeStyle = "rgba(170, 196, 150, 0.54)";
+          }
+
+          ctx.lineWidth = 2;
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      function drawBase() {
+        const base = gameState.base;
+        const pulseRatio = base.hitPulseMs > 0 ? base.hitPulseMs / 260 : 0;
+        const shakeRatio = base.hitShakeMs > 0 ? base.hitShakeMs / 200 : 0;
+        const flashRatio = base.hitFlashMs > 0 ? base.hitFlashMs / 170 : 0;
+        const shakeX = shakeRatio > 0 ? Math.sin(gameState.time.elapsedMs * 0.09) * 4 * shakeRatio : 0;
+        const shakeY = shakeRatio > 0 ? Math.cos(gameState.time.elapsedMs * 0.07) * 3 * shakeRatio : 0;
+
+        ctx.save();
+        ctx.translate(base.x + shakeX, base.y + shakeY);
+        const scale = 1 + pulseRatio * 0.2;
+        ctx.scale(scale, scale);
+
+        ctx.beginPath();
+        ctx.ellipse(0, base.radius - 2, base.radius * 0.9, 10, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+        ctx.fill();
+
+        ctx.font = "700 62px Segoe UI Emoji, Apple Color Emoji, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(base.emoji, 0, 0);
+
+        if (flashRatio > 0) {
+          ctx.beginPath();
+          ctx.arc(0, 0, base.radius + 12, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(230, 86, 73, " + (0.25 * flashRatio).toFixed(3) + ")";
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = "#eef3e2";
+        ctx.font = "bold 12px Trebuchet MS, Arial";
+        ctx.textAlign = "center";
+        ctx.fillText("🌿 SANCTUARY", base.x, base.y + 52);
+        ctx.textAlign = "start";
+      }
+
+      function drawWaveBanner() {
+        if (gameState.time.elapsedMs > gameState.wave.announcementUntilMs) {
+          return;
+        }
+
+        const text = "Wave " + gameState.wave.current;
+        ctx.font = "700 33px Trebuchet MS, Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "rgba(21, 29, 20, 0.56)";
+        ctx.fillRect(canvas.width / 2 - 130, 26, 260, 52);
+        ctx.fillStyle = "#edf3de";
+        ctx.fillText(text, canvas.width / 2, 52);
+        ctx.textAlign = "start";
+        ctx.textBaseline = "alphabetic";
+      }
+
+      function drawRangeOverlay() {
+        if (gameState.phase === "gameOver") {
+          return;
+        }
+
+        const selectedType = TOWER_TYPES[gameState.selectedTowerTypeId];
+        const hoveredSpot =
+          gameState.hoveredSpotIndex >= 0 ? gameState.buildSpots[gameState.hoveredSpotIndex] : null;
+
+        if (hoveredSpot && !hoveredSpot.occupied && selectedType) {
+          const canAfford = gameState.money >= selectedType.cost;
+          ctx.beginPath();
+          ctx.arc(hoveredSpot.x, hoveredSpot.y, selectedType.range, 0, Math.PI * 2);
+          ctx.strokeStyle = canAfford ? "rgba(199, 225, 164, 0.5)" : "rgba(219, 128, 110, 0.52)";
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([7, 7]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Emoji ghost preview for placement clarity.
+          ctx.save();
+          ctx.globalAlpha = canAfford ? 0.7 : 0.35;
+          ctx.font = "700 25px Segoe UI Emoji, Apple Color Emoji, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(selectedType.emoji, hoveredSpot.x, hoveredSpot.y + 0.5);
+          ctx.restore();
+        }
+
+        const inspectedId = gameState.hoveredTowerId !== null ? gameState.hoveredTowerId : gameState.selectedTowerId;
+        if (inspectedId !== null) {
+          const inspectedTower = gameState.towers.find(function (tower) {
+            return tower.id === inspectedId;
+          });
+          if (inspectedTower) {
+            ctx.beginPath();
+            ctx.arc(inspectedTower.x, inspectedTower.y, inspectedTower.range, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(235, 242, 208, 0.3)";
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([5, 9]);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+        }
+      }
+
+      function drawProjectiles() {
+        for (let i = 0; i < gameState.projectiles.length; i += 1) {
+          const projectile = gameState.projectiles[i];
+          ctx.beginPath();
+          ctx.arc(projectile.x, projectile.y, projectile.radius, 0, Math.PI * 2);
+          ctx.fillStyle = projectile.color;
+          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(projectile.x, projectile.y, Math.max(1.5, projectile.radius - 1.6), 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.48)";
+          ctx.fill();
+        }
+      }
+
+      function drawEnemies() {
+        for (let i = 0; i < gameState.enemies.length; i += 1) {
+          const enemy = gameState.enemies[i];
+          const hpRatio = clamp(enemy.hp / enemy.maxHp, 0, 1);
+
+          ctx.beginPath();
+          ctx.ellipse(enemy.x, enemy.y + enemy.radius - 1, enemy.radius * 0.78, 6, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(0, 0, 0, 0.28)";
+          ctx.fill();
+
+          // Soft backing circle improves readability of small emojis.
+          ctx.beginPath();
+          ctx.arc(enemy.x, enemy.y, enemy.radius + 2, 0, Math.PI * 2);
+          ctx.fillStyle = enemy.shellColor;
+          ctx.fill();
+
+          if (enemy.effects.length > 0) {
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius + 5, 0, Math.PI * 2);
+            ctx.strokeStyle = "rgba(169, 227, 214, 0.72)";
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+
+          if (enemy.hitFlashMs > 0) {
+            const alpha = enemy.hitFlashMs / 120;
+            ctx.beginPath();
+            ctx.arc(enemy.x, enemy.y, enemy.radius + 3.5, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(255, 230, 170, " + (0.24 * alpha).toFixed(3) + ")";
+            ctx.fill();
+          }
+
+          ctx.font = "700 " + Math.round(enemy.radius * 1.8) + "px Segoe UI Emoji, Apple Color Emoji, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(enemy.emoji, enemy.x, enemy.y + 0.5);
+
+          const barWidth = Math.max(30, enemy.radius * 2.35);
+          const barHeight = 5;
+          const barLeft = enemy.x - barWidth / 2;
+          const barTop = enemy.y - enemy.radius - 12;
+          ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
+          ctx.fillRect(barLeft, barTop, barWidth, barHeight);
+          ctx.fillStyle = hpRatio > 0.5 ? "#8ecf67" : hpRatio > 0.25 ? "#d5bd6f" : "#d97a69";
+          ctx.fillRect(barLeft, barTop, barWidth * hpRatio, barHeight);
+        }
+        ctx.textAlign = "start";
+        ctx.textBaseline = "alphabetic";
+      }
+
+      function drawTowers() {
+        for (let i = 0; i < gameState.towers.length; i += 1) {
+          const tower = gameState.towers[i];
+          const type = TOWER_TYPES[tower.typeId];
+          const isInspected = tower.id === gameState.selectedTowerId || tower.id === gameState.hoveredTowerId;
+          const pulse = tower.attackPulseMs > 0 ? tower.attackPulseMs / 180 : 0;
+          const scale = 1 + pulse * 0.13;
+
+          ctx.save();
+          ctx.translate(tower.x, tower.y);
+          ctx.scale(scale, scale);
+
+          ctx.beginPath();
+          ctx.ellipse(0, type.baseRadius - 3, type.baseRadius * 0.85, 6, 0, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, type.baseRadius, 0, Math.PI * 2);
+          ctx.fillStyle = type.tileColor;
+          ctx.fill();
+          ctx.lineWidth = isInspected ? 3 : 2;
+          ctx.strokeStyle = isInspected ? "rgba(240, 233, 188, 0.95)" : type.borderColor;
+          ctx.stroke();
+
+          // Turret direction marker
+          ctx.save();
+          ctx.rotate(tower.angle);
+          ctx.fillStyle = "rgba(242, 236, 208, 0.85)";
+          ctx.fillRect(type.baseRadius - 5, -2, 8, 4);
+          ctx.restore();
+
+          ctx.font = "700 25px Segoe UI Emoji, Apple Color Emoji, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(type.emoji, 0, 0.5);
+          ctx.restore();
+        }
+      }
+
+      // ========================
+      // 11) Utilities and HUD sync
+      // ========================
+      function clamp(value, min, max) {
+        return Math.max(min, Math.min(max, value));
+      }
+
+      function countTowersByType(typeId) {
+        let count = 0;
+        for (let i = 0; i < gameState.towers.length; i += 1) {
+          if (gameState.towers[i].typeId === typeId) {
+            count += 1;
+          }
+        }
+        return count;
+      }
+
+      function triggerBaseHitAnimation() {
+        gameState.base.hitPulseMs = 260;
+        gameState.base.hitFlashMs = 170;
+        gameState.base.hitShakeMs = 200;
+      }
+
+      function updateBaseAnimation(dtMs) {
+        gameState.base.hitPulseMs = Math.max(0, gameState.base.hitPulseMs - dtMs);
+        gameState.base.hitFlashMs = Math.max(0, gameState.base.hitFlashMs - dtMs);
+        gameState.base.hitShakeMs = Math.max(0, gameState.base.hitShakeMs - dtMs);
+      }
+
+      function normalizeAngle(angle) {
+        let value = angle;
+        while (value > Math.PI) {
+          value -= Math.PI * 2;
+        }
+        while (value < -Math.PI) {
+          value += Math.PI * 2;
+        }
+        return value;
+      }
+
+      function rotateTowards(current, target, maxStep) {
+        const delta = normalizeAngle(target - current);
+        if (Math.abs(delta) <= maxStep) {
+          return target;
+        }
+        return current + Math.sign(delta) * maxStep;
+      }
+
+      function updateHud() {
+        const ui = gameState.ui;
+        const selectedType = TOWER_TYPES[gameState.selectedTowerTypeId];
+
+        ui.moneyValue.textContent = String(gameState.money);
+        ui.healthValue.textContent = String(gameState.health);
+        ui.waveValue.textContent = String(gameState.wave.current);
+        ui.selectedValue.textContent = selectedType ? selectedType.name : "-";
+        ui.statusText.textContent = gameState.statusText;
+
+        ui.towerButtons.forEach((button) => {
+          const type = TOWER_TYPES[button.getAttribute("data-tower")];
+          button.disabled = gameState.phase === "gameOver" || gameState.money < type.cost;
+        });
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>
